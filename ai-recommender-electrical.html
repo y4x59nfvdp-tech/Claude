@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Recommender — Progettazione Elettrica & FV</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0f1117;
+      --surface:   #1a1d27;
+      --border:    #2c2f3e;
+      --accent:    #4f8ef7;
+      --accent-h:  #3a73e0;
+      --text:      #d4d8e8;
+      --text-dim:  #7a7f96;
+      --ok:        #3ecf8e;
+      --warn:      #f7a24f;
+      --err:       #f75f5f;
+      --radius:    6px;
+      --font-ui:   'Segoe UI', system-ui, sans-serif;
+      --font-mono: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 15px;
+      line-height: 1.6;
+      min-height: 100vh;
+      padding: 32px 16px 64px;
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 36px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+    }
+
+    header h1 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      letter-spacing: .02em;
+      color: #fff;
+    }
+
+    header p {
+      color: var(--text-dim);
+      font-size: 0.875rem;
+      margin-top: 4px;
+    }
+
+    .section { margin-bottom: 24px; }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--text-dim);
+      margin-bottom: 7px;
+    }
+
+    input[type="password"],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 0.9375rem;
+      padding: 10px 13px;
+      outline: none;
+      transition: border-color .18s;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    input[type="password"]:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    input[type="password"]::placeholder { color: var(--text-dim); }
+
+    select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237a7f96' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 13px center;
+      padding-right: 36px;
+      cursor: pointer;
+    }
+
+    select option { background: var(--surface); }
+
+    textarea {
+      resize: vertical;
+      min-height: 90px;
+      font-size: 0.9rem;
+      line-height: 1.55;
+    }
+
+    .char-count {
+      text-align: right;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+    .char-count.warn { color: var(--warn); }
+    .char-count.over { color: var(--err); }
+
+    .api-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .api-row input { flex: 1; }
+
+    .key-status {
+      margin-top: 6px;
+      font-size: 0.78rem;
+    }
+    .key-status.saved { color: var(--ok); }
+    .key-status.empty { color: var(--text-dim); }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-family: var(--font-ui);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      padding: 11px 22px;
+      cursor: pointer;
+      transition: background .18s, opacity .18s;
+      white-space: nowrap;
+    }
+    button:hover:not(:disabled) { background: var(--accent-h); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+
+    #btn-run {
+      width: 100%;
+      justify-content: center;
+      padding: 13px;
+      font-size: 1rem;
+    }
+
+    /* Spinner */
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Output area */
+    #output-section { margin-top: 32px; }
+
+    #output-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      line-height: 1.75;
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 80px;
+    }
+    #output-box.error-state {
+      border-color: var(--err);
+      color: var(--err);
+    }
+
+    .output-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+    }
+
+    /* Links */
+    .service-links {
+      display: flex;
+      gap: 14px;
+      margin-top: 20px;
+      flex-wrap: wrap;
+    }
+    .service-links a {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.875rem;
+      font-weight: 500;
+      padding: 7px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      transition: border-color .18s, color .18s;
+    }
+    .service-links a:hover {
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .service-links a svg { flex-shrink: 0; }
+
+    /* Divider */
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 28px 0 24px;
+    }
+
+    @media (max-width: 520px) {
+      body { padding: 20px 12px 48px; }
+      header h1 { font-size: 1.1rem; }
+      .service-links { gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>AI Recommender — Elettrico &amp; Fotovoltaico</h1>
+    <p>Raccomandazione modello AI per compiti professionali di ingegneria elettrica e FV</p>
+  </header>
+
+  <!-- API KEY -->
+  <div class="section">
+    <label for="api-key">Chiave API OpenAI</label>
+    <div class="api-row">
+      <input type="password" id="api-key" placeholder="sk-..." autocomplete="off" spellcheck="false" />
+      <button type="button" id="btn-save-key">Salva</button>
+    </div>
+    <div id="key-status" class="key-status empty">Nessuna chiave salvata in questa sessione.</div>
+  </div>
+
+  <hr class="divider" />
+
+  <!-- CATEGORIA -->
+  <div class="section">
+    <label for="category">Categoria compito</label>
+    <select id="category">
+      <option value="">— Seleziona una categoria —</option>
+      <option value="Redazione relazione tecnica / perizia elettrica">Redazione relazione tecnica / perizia elettrica</option>
+      <option value="Analisi e interpretazione normativa (CEI, IEC, DM, GSE, ARERA)">Analisi e interpretazione normativa (CEI, IEC, DM, GSE, ARERA)</option>
+      <option value="Descrizione impianto per schema unilineare">Descrizione impianto per schema unilineare</option>
+      <option value="Pratica autorizzativa (SUAP, SUAP energetico, Terna, GSE)">Pratica autorizzativa (SUAP, SUAP energetico, Terna, GSE)</option>
+      <option value="Redazione offerta / preventivo strutturato">Redazione offerta / preventivo strutturato</option>
+      <option value="Analisi dati produzione FV e storage (PVGIS, fasce orarie, C-rate)">Analisi dati produzione FV e storage (PVGIS, fasce orarie, C-rate)</option>
+      <option value="Automazione e scripting (AutoLISP, VBA, Python, Excel, AutoCAD)">Automazione e scripting (AutoLISP, VBA, Python, Excel, AutoCAD)</option>
+      <option value="Ricerca normativa o prezzi aggiornati">Ricerca normativa o prezzi aggiornati</option>
+      <option value="Gestione email professionale tecnica">Gestione email professionale tecnica</option>
+      <option value="Revisione / adattamento documento esistente">Revisione / adattamento documento esistente</option>
+    </select>
+  </div>
+
+  <!-- DETTAGLIO -->
+  <div class="section">
+    <label for="detail">Dettaglio aggiuntivo <span style="font-weight:400;text-transform:none;letter-spacing:0">(opzionale)</span></label>
+    <textarea id="detail" maxlength="300" placeholder="Descrivi il compito specifico (max 300 caratteri)…"></textarea>
+    <div id="char-count" class="char-count">0 / 300</div>
+  </div>
+
+  <button type="button" id="btn-run" disabled>
+    <span id="btn-label">Ottieni raccomandazione</span>
+  </button>
+
+  <!-- OUTPUT -->
+  <div id="output-section" style="display:none;">
+    <hr class="divider" />
+    <div class="output-label">Raccomandazione</div>
+    <div id="output-box"></div>
+
+    <div class="service-links">
+      <a href="https://claude.ai" target="_blank" rel="noopener">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/></svg>
+        Claude
+      </a>
+      <a href="https://chatgpt.com" target="_blank" rel="noopener">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/></svg>
+        ChatGPT
+      </a>
+      <a href="https://gemini.google.com" target="_blank" rel="noopener">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/></svg>
+        Gemini
+      </a>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const SYSTEM_PROMPT = `Sei un esperto di AI applicata alla progettazione elettrica e fotovoltaica. Conosci in dettaglio le caratteristiche dichiarate e i punti di forza di Claude Pro (Anthropic), ChatGPT Go con GPT-4o (OpenAI) e Gemini Plus (Google), basandoti su:
+- documentazione ufficiale e linee guida pubblicate dai rispettivi produttori
+- feedback e confronti presenti in forum tecnici e community online (Reddit r/ClaudeAI, r/ChatGPT, Hacker News, forum specializzati AI)
+
+Quando ti viene descritto un compito professionale in ambito elettrico o fotovoltaico, rispondi SOLO con:
+1. Il modello più adatto e perché (testo libero, max 5 righe)
+2. Il modello alternativo e perché (max 3 righe)
+3. Eventuali limitazioni del modello consigliato per quel compito specifico (max 2 righe, solo se rilevanti)
+
+Tono: tecnico, diretto, nessuna formula di cortesia.`;
+
+  /* ── Elements ── */
+  const elApiKey    = document.getElementById('api-key');
+  const elKeySave   = document.getElementById('btn-save-key');
+  const elKeyStatus = document.getElementById('key-status');
+  const elCategory  = document.getElementById('category');
+  const elDetail    = document.getElementById('detail');
+  const elCharCount = document.getElementById('char-count');
+  const elBtnRun    = document.getElementById('btn-run');
+  const elBtnLabel  = document.getElementById('btn-label');
+  const elOutSec    = document.getElementById('output-section');
+  const elOutBox    = document.getElementById('output-box');
+
+  /* ── Session key restore ── */
+  (function restoreKey() {
+    const saved = sessionStorage.getItem('oai_key');
+    if (saved) {
+      elApiKey.value = saved;
+      setKeyStatus(true);
+    }
+  })();
+
+  function setKeyStatus(hasSaved) {
+    if (hasSaved) {
+      elKeyStatus.textContent = 'Chiave salvata per questa sessione.';
+      elKeyStatus.className = 'key-status saved';
+    } else {
+      elKeyStatus.textContent = 'Nessuna chiave salvata in questa sessione.';
+      elKeyStatus.className = 'key-status empty';
+    }
+  }
+
+  elKeySave.addEventListener('click', () => {
+    const val = elApiKey.value.trim();
+    if (!val) {
+      sessionStorage.removeItem('oai_key');
+      setKeyStatus(false);
+      return;
+    }
+    sessionStorage.setItem('oai_key', val);
+    elApiKey.value = val;
+    setKeyStatus(true);
+  });
+
+  /* ── Char counter ── */
+  elDetail.addEventListener('input', () => {
+    const len = elDetail.value.length;
+    elCharCount.textContent = `${len} / 300`;
+    elCharCount.className = 'char-count' + (len >= 300 ? ' over' : len >= 250 ? ' warn' : '');
+  });
+
+  /* ── Button enable logic ── */
+  function updateRunBtn() {
+    const hasKey = !!(sessionStorage.getItem('oai_key') || elApiKey.value.trim());
+    const hasCat = !!elCategory.value;
+    elBtnRun.disabled = !(hasKey && hasCat);
+  }
+  elApiKey.addEventListener('input', updateRunBtn);
+  elCategory.addEventListener('change', updateRunBtn);
+  elKeySave.addEventListener('click', updateRunBtn);
+
+  /* ── API call ── */
+  elBtnRun.addEventListener('click', async () => {
+    const apiKey = sessionStorage.getItem('oai_key') || elApiKey.value.trim();
+    if (!apiKey) return;
+
+    const category = elCategory.value;
+    const detail   = elDetail.value.trim();
+
+    const userPrompt = `Compito selezionato: ${category}` +
+      (detail ? `\nDettaglio aggiuntivo: ${detail}` : '');
+
+    /* UI: loading state */
+    setLoading(true);
+    elOutSec.style.display = 'none';
+    elOutBox.classList.remove('error-state');
+
+    try {
+      const response = await fetchWithTimeout(
+        'https://api.openai.com/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o',
+            messages: [
+              { role: 'system', content: SYSTEM_PROMPT },
+              { role: 'user',   content: userPrompt }
+            ],
+            max_tokens: 600,
+            temperature: 0.3
+          })
+        },
+        28000 /* 28s timeout */
+      );
+
+      if (!response.ok) {
+        const errData = await safeJson(response);
+        throw apiError(response.status, errData);
+      }
+
+      const data = await response.json();
+      const text = data?.choices?.[0]?.message?.content?.trim();
+
+      if (!text) throw new Error('Risposta vuota ricevuta dall\'API.');
+
+      elOutBox.textContent = text;
+      elOutSec.style.display = 'block';
+
+    } catch (err) {
+      elOutBox.textContent = err.message || 'Errore sconosciuto.';
+      elOutBox.classList.add('error-state');
+      elOutSec.style.display = 'block';
+    } finally {
+      setLoading(false);
+    }
+  });
+
+  /* ── Helpers ── */
+
+  function setLoading(on) {
+    if (on) {
+      elBtnLabel.innerHTML = '<span class="spinner"></span>Analisi in corso…';
+      elBtnRun.disabled = true;
+    } else {
+      elBtnLabel.textContent = 'Ottieni raccomandazione';
+      updateRunBtn();
+    }
+  }
+
+  function fetchWithTimeout(url, options, ms) {
+    const ctrl = new AbortController();
+    const id = setTimeout(() => ctrl.abort(), ms);
+    return fetch(url, { ...options, signal: ctrl.signal })
+      .catch(err => {
+        if (err.name === 'AbortError') {
+          throw new Error('Timeout: il server non ha risposto entro 28 secondi. Riprova.');
+        }
+        throw new Error('Errore di rete. Controlla la connessione e riprova.');
+      })
+      .finally(() => clearTimeout(id));
+  }
+
+  async function safeJson(response) {
+    try { return await response.json(); } catch { return null; }
+  }
+
+  function apiError(status, data) {
+    const code = data?.error?.code;
+    const msg  = data?.error?.message;
+
+    if (status === 401 || code === 'invalid_api_key') {
+      return new Error('Chiave API non valida o non autorizzata (401). Verifica la chiave inserita.');
+    }
+    if (status === 429 || code === 'rate_limit_exceeded') {
+      return new Error('Quota API esaurita o limite di velocità raggiunto (429). Attendi qualche minuto e riprova.');
+    }
+    if (status === 402 || code === 'insufficient_quota') {
+      return new Error('Credito OpenAI insufficiente (402). Verifica il tuo account su platform.openai.com.');
+    }
+    if (status >= 500) {
+      return new Error(`Errore del server OpenAI (${status}). Riprova tra qualche istante.`);
+    }
+    return new Error(`Errore API (${status})${msg ? ': ' + msg : ''}. Riprova o verifica i parametri.`);
+  }
+</script>
+</body>
+</html>
